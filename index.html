@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Money Somewhere — Bitcoin Snake</title>
+<style>
+  :root { color-scheme: dark; --bg:#101820; --panel:#192630; --green:#79e36d; --gold:#f7c84b; --text:#f4f7f8; --muted:#a9bac4; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; min-height:100dvh; background:radial-gradient(circle at top,#263d46 0,#101820 60%); color:var(--text); font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; display:flex; justify-content:center; align-items:flex-start; padding:12px; overflow-x:hidden; overflow-y:auto; }
+  .app { width:min(100%,560px); padding-bottom:10px; }
+  header { text-align:center; margin-bottom:6px; }
+  .eyebrow { color:#9ce77d; font-weight:800; letter-spacing:3px; font-size:11px; }
+  h1 { margin:1px 0 0; font-size:clamp(21px,5.5vw,29px); line-height:1; letter-spacing:-1px; }
+  h1 span { color:var(--gold); }
+  .sub { color:var(--muted); font-size:10px; margin-top:3px; }
+  .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:5px; margin:7px 0 6px; }
+  .stat { background:rgba(25,38,48,.92); border:1px solid #314653; border-radius:9px; padding:5px 7px; min-width:0; }
+  .stat small { color:var(--muted); text-transform:uppercase; letter-spacing:.7px; font-size:8px; font-weight:700; }
+  .stat strong { display:block; font-size:17px; line-height:1.1; }
+  .speed-panel { background:rgba(25,38,48,.92); border:1px solid #314653; border-radius:9px; padding:5px 9px 4px; margin:0 0 7px; }
+  .speed-heading { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+  .speed-heading label { color:var(--muted); font-size:8px; font-weight:800; letter-spacing:.8px; }
+  .speed-heading strong { color:var(--green); font-size:10px; }
+  #speedControl { width:100%; margin:4px 0 0; accent-color:var(--green); cursor:pointer; touch-action:pan-y; }
+  .speed-labels { display:flex; justify-content:space-between; color:var(--muted); font-size:7px; font-weight:800; letter-spacing:.7px; margin-top:0; }
+  .board-wrap { position:relative; background:linear-gradient(135deg,#182c32,#09151c); padding:9px; border:2px solid #b88a2b; border-radius:18px; box-shadow:0 0 0 2px #4d3a19,0 16px 45px #0008; }
+  canvas { display:block; width:100%; height:100%; max-width:100%; max-height:none; aspect-ratio:auto; border-radius:10px; background:#14232b; touch-action:pan-y; }
+  .overlay { position:absolute; inset:9px; border-radius:10px; display:none; align-items:center; justify-content:center; flex-direction:column; text-align:center; background:#071017c9; backdrop-filter:blur(3px); }
+  .overlay.show { display:flex; }
+  .overlay h2 { margin:0 0 5px; font-size:30px; }
+  .overlay p { margin:0; color:#c4d1d7; font-size:13px; }
+  .controls { display:grid; grid-template-columns:1fr 1fr; gap:7px; margin-top:8px; }
+  button { border:0; border-radius:9px; min-height:36px; font-size:12px; font-weight:800; cursor:pointer; color:#102018; background:var(--green); box-shadow:0 3px 0 #3e9e47; }
+  button:active { transform:translateY(2px); box-shadow:0 2px 0 #3e9e47; }
+  button.secondary { background:#263b48; color:var(--text); box-shadow:0 4px 0 #172630; border:1px solid #405966; }
+  .subscribe-btn {
+    position:relative; overflow:hidden; isolation:isolate;
+    width:100%; margin:0 0 7px; min-height:38px; border-radius:10px;
+    display:flex; align-items:center; justify-content:center; gap:7px;
+    color:#fff; font-size:12px; font-weight:900; letter-spacing:1px;
+    border:1px solid rgba(255,255,255,.28);
+    background:linear-gradient(115deg,#ff344e 0%,#e90035 48%,#ff5262 100%);
+    box-shadow:0 5px 0 #9f0929, 0 9px 24px rgba(255,20,65,.28), inset 0 1px 0 rgba(255,255,255,.3);
+    text-shadow:0 2px 3px rgba(90,0,20,.35);
+  }
+  .subscribe-btn::before {
+    content:""; position:absolute; z-index:-1; top:-70%; left:-35%; width:28%; height:240%;
+    transform:rotate(25deg); background:linear-gradient(90deg,transparent,rgba(255,255,255,.38),transparent);
+    animation:subscribeShine 3.8s ease-in-out infinite;
+  }
+  .subscribe-btn::after {
+    content:""; position:absolute; inset:5px; border:1px solid rgba(255,255,255,.18);
+    border-radius:11px; pointer-events:none;
+  }
+  .subscribe-icon { font-size:15px; filter:drop-shadow(0 2px 2px #8b001e); }
+  @keyframes subscribeShine { 0%,55% { left:-40%; } 100% { left:125%; } }
+  .subscribe-btn:active { transform:translateY(3px); box-shadow:0 2px 0 #9f0929,0 5px 13px rgba(255,20,65,.22); }
+  .wallet { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:0 0 10px; padding:10px 14px; border:1px solid #8d6b28; border-radius:13px; background:linear-gradient(100deg,#101b22,#1c2c32); box-shadow:inset 0 1px 0 #ffffff16; font-weight:800; }
+  .wallet span:first-child { color:#dce5e8; font-size:12px; letter-spacing:1px; }
+  .wallet strong { color:#8df16f; font-size:22px; }
+  .wallet-label { display:flex; align-items:center; gap:8px; color:#dce5e8; font-size:12px; letter-spacing:1px; }
+  .bitcoin-mark { display:grid; place-items:center; width:28px; height:28px; border-radius:50%; color:#17212a; background:linear-gradient(145deg,#ffd978,#e99a20); font-size:19px; font-weight:950; box-shadow:0 2px 7px #0007; }
+  .hint { text-align:center; color:var(--muted); font-size:12px; margin:13px 4px 0; line-height:1.5; }
+  /* Mobile: restore normal display sizing and keep the board responsive to the phone width. */
+  @media (max-width:700px) {
+    body { min-height:100dvh; height:100dvh; overflow:hidden; align-items:stretch; padding:5px; }
+    .app { width:100%; max-width:none; height:100%; min-height:0; padding:0 0 4px; display:flex; flex-direction:column; }
+    .board-wrap { width:100%; margin:0 auto; flex:1 1 auto; min-height:0; display:flex; align-items:center; justify-content:center; padding:6px; }
+    canvas { width:100%; height:100%; max-height:none; aspect-ratio:auto; }
+    .overlay { inset:6px; }
+  }
+  @media (max-width:380px) {
+    body { padding:4px; }
+    .app { max-width:none; }
+    .board-wrap { width:100%; }
+  }
+  /* Full-screen mobile layout with a larger, edge-to-edge game board. */
+  .subscribe-btn { min-height:58px; margin-bottom:7px; font-size:15px; gap:7px; }
+  .subscribe-icon { font-size:22px; }
+  header { margin-bottom:4px; }
+  h1 { font-size:clamp(21px,5.5vw,29px); }
+  .sub { font-size:9px; margin-top:2px; }
+  .stats { gap:4px; margin:5px 0; }
+  .stat { padding:4px 6px; border-radius:8px; }
+  .stat small { font-size:7px; }
+  .stat strong { font-size:15px; }
+  .wallet { gap:12px; margin-bottom:10px; padding:14px 16px; border-radius:13px; }
+  .wallet span:first-child, .wallet-label { font-size:14px; }
+  .wallet strong { font-size:26px; }
+  .wallet-label { gap:9px; }
+  .bitcoin-mark { width:34px; height:34px; font-size:22px; }
+  .speed-panel { padding:4px 8px 3px; margin-bottom:5px; }
+  .speed-heading label { font-size:7px; }
+  .speed-heading strong { font-size:9px; }
+  .speed-labels { font-size:6px; }
+  .top-actions { display:flex; align-items:center; gap:7px; width:100%; margin-bottom:7px; }
+  .top-actions .subscribe-btn { flex:1; min-width:0; width:auto; margin:0; }
+  .icon-control {
+    flex:0 0 48px; width:48px; min-width:48px; height:48px; min-height:48px;
+    padding:0; border-radius:12px; font-size:22px; line-height:1;
+    background:linear-gradient(180deg,#8cf078,#4ebd4d);
+    box-shadow:0 3px 0 #287c38, 0 5px 12px #0005;
+  }
+  .icon-control:active { transform:translateY(2px); }
+  /* Make the snake occupy more of each grid cell without changing its movement. */
+  
+  @media (prefers-reduced-motion: reduce) { .subscribe-btn::before { animation:none; } }
+</style>
+
+<meta name="theme-color" content="#101820">
+<meta name="description" content="Bitcoin Snake by Money Somewhere. Collect Bitcoin, cash and crypto.">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" sizes="192x192">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+
+</head>
+<body>
+<main class="app">
+  <div class="top-actions">
+    <button class="subscribe-btn" id="subscribeBtn" type="button" aria-label="Please subscribe to Money Somewhere"><span class="subscribe-icon">▶</span><span>PLEASE SUBSCRIBE</span></button>
+    <button id="playBtn" class="icon-control" type="button" aria-label="Pause game">⏸️</button>
+  </div>
+  <header>
+    <h1>BITCOIN <span>SNAKE ₿</span></h1>
+    <div class="sub">Collect Bitcoin, cash and crypto. Avoid the blocks.</div>
+  </header>
+  <section class="wallet" aria-label="Virtual Bitcoin game wallet">
+    <span class="wallet-label"><b class="bitcoin-mark">₿</b> BITCOIN WALLET</span>
+    <strong id="walletValue">₿ 0</strong>
+  </section>
+  <section class="speed-panel">
+    <div class="speed-heading"><label for="speedControl">GAME SPEED</label><strong id="speedValue">5 / 10</strong></div>
+    <input id="speedControl" type="range" min="1" max="10" step="1" value="5" aria-label="Set game speed">
+    <div class="speed-labels"><span> SLOW </span><span> FAST </span></div>
+  </section>
+  <div class="board-wrap">
+    <canvas id="game" width="480" height="480" aria-label="Snake game board"></canvas>
+    <div class="overlay" id="overlay"><h2 id="overlayTitle">Paused</h2><p id="overlayText">Press Play when you're ready.</p></div>
+  </div>
+</main>
+<script>
+(() => {
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const COLS = 20, CELL = 24;
+  const initialRect = canvas.getBoundingClientRect();
+  let ROWS = Math.max(20, Math.floor((initialRect.height / Math.max(1, initialRect.width)) * COLS));
+  const BOARD_W = COLS * CELL;
+  let BOARD_H = ROWS * CELL;
+  canvas.width = BOARD_W;
+  canvas.height = BOARD_H;
+  const scoreEl = { set textContent(value) {} };
+  const bestEl = { set textContent(value) {} };
+  const levelEl = { set textContent(value) {} };
+  const walletEl = document.getElementById('walletValue');
+  const speedControl = document.getElementById('speedControl');
+  const speedValue = document.getElementById('speedValue');
+  const overlay = document.getElementById('overlay');
+  const overlayTitle = document.getElementById('overlayTitle');
+  const overlayText = document.getElementById('overlayText');
+  const playBtn = document.getElementById('playBtn');
+  let speedSetting = 5;
+  let snake = [], food = null, score = 0, best = 0;
+  let running = false, dead = false, timer = null, restartTimer = null;
+  let direction = {x:1,y:0}, level = 1, foodCount = 0;
+  let obstacles = [], obstacleKeys = new Set(), levelBannerUntil = 0;
+  const key = p => p.y * COLS + p.x;
+  const same = (a,b) => a.x === b.x && a.y === b.y;
+  const inside = p => p.x >= 0 && p.x < COLS && p.y >= 0 && p.y < ROWS;
+  const DIRS = [{x:1,y:0},{x:0,y:1},{x:-1,y:0},{x:0,y:-1}];
+
+  // Obstacles are sparse, isolated and never form walls.
+  // Keep the perimeter clear so every corner remains accessible.
+  const obstacleCandidates = [];
+  for (let y=2; y<ROWS-2; y++) {
+    for (let x=2; x<COLS-2; x++) {
+      // Keep the opening spawn area clear.
+      if (x>=5 && x<=13 && y>=8 && y<=13) continue;
+      obstacleCandidates.push({x,y});
+    }
+  }
+
+  try {
+    best = Number(localStorage.getItem('moneySomewhereBitcoinSnakeBest') || 0);
+    speedSetting = Number(localStorage.getItem('moneySomewhereBitcoinSnakeSpeed') || 5);
+  } catch(e) { best = 0; speedSetting = 5; }
+  speedSetting = Math.max(1, Math.min(10, speedSetting || 5));
+  speedControl.value = String(speedSetting);
+  bestEl.textContent = best;
+
+  function updateStats() {
+    scoreEl.textContent = score.toLocaleString();
+    bestEl.textContent = best.toLocaleString();
+    levelEl.textContent = level.toLocaleString();
+    walletEl.textContent = '₿ ' + score.toLocaleString();
+  }
+  function gameSpeed() {
+    // Slider 1 = slow (260 ms), 10 = fast (80 ms).
+    const chosen = 260 - (speedSetting - 1) * 20;
+    const levelFactor = Math.max(0.62, 1 - Math.max(0, level - 1) * 0.009);
+    return Math.max(55, Math.round(chosen * levelFactor));
+  }
+  function startTimer() {
+    clearInterval(timer);
+    timer = setInterval(tick, gameSpeed());
+  }
+  function shuffleWithSeed(items, seed) {
+    const out = items.slice();
+    let s = (seed * 9301 + 49297) % 233280;
+    for (let i=out.length-1; i>0; i--) {
+      s = (s * 9301 + 49297) % 233280;
+      const j = Math.floor((s / 233280) * (i + 1));
+      [out[i], out[j]] = [out[j], out[i]];
+    }
+    return out;
+  }
+  function rebuildObstacles() {
+    obstacles = [];
+    obstacleKeys = new Set();
+
+    // The board stays open at every level. Difficulty comes from snake length
+    // and speed, not from building an impassable obstacle maze.
+    const targetCount = Math.min(16, 9 + Math.floor((level - 1) / 2));
+    const candidates = shuffleWithSeed(obstacleCandidates, 1973 + level * 7919);
+    let added = 0;
+
+    for (const p of candidates) {
+      if (added >= targetCount) break;
+      if (snake.some(s => same(s,p)) || (food && same(food,p))) continue;
+
+      // Never place blocks next to one another: no clusters or wall segments.
+      const touchesObstacle = obstacles.some(o =>
+        Math.abs(o.x-p.x) + Math.abs(o.y-p.y) <= 1
+      );
+      if (touchesObstacle) continue;
+
+      // Keep a generous clear area around the snake and current food.
+      if (snake.some(s => Math.abs(s.x-p.x) + Math.abs(s.y-p.y) < 3)) continue;
+      if (food && Math.abs(food.x-p.x) + Math.abs(food.y-p.y) < 3) continue;
+
+      obstacleKeys.add(key(p));
+      obstacles.push({...p});
+      added++;
+    }
+  }
+
+  function randomFood() {
+    // Choose only from cells connected to the snake's current position
+    // through open board cells. The body moves, so it is not treated as a wall.
+    const reachable = [];
+    const queue = [{x:snake[0].x,y:snake[0].y}];
+    const seen = new Set([key(queue[0])]);
+    let qi = 0;
+
+    while (qi < queue.length) {
+      const p = queue[qi++];
+      if (!obstacleKeys.has(key(p)) && !snake.some(s=>same(s,p))) reachable.push(p);
+
+      for (const d of DIRS) {
+        const n={x:p.x+d.x,y:p.y+d.y}, k=key(n);
+        if (!inside(n) || obstacleKeys.has(k) || seen.has(k)) continue;
+        seen.add(k);
+        queue.push(n);
+      }
+    }
+
+    if (!reachable.length) return null;
+    const types = ['bitcoin','bitcoin','ethereum','cash','gold','stocks'];
+    const chosen = reachable[Math.floor(Math.random()*reachable.length)];
+    return {...chosen, type:types[Math.floor(Math.random()*types.length)]};
+  }
+  function resetRun() {
+    clearInterval(timer);
+    clearTimeout(restartTimer);
+    snake = [{x:9,y:10},{x:8,y:10},{x:7,y:10},{x:6,y:10}];
+    direction = {x:1,y:0};
+    score = 0; foodCount = 0; level = 1;
+    dead = false; running = true; food = null;
+    rebuildObstacles();
+    food = randomFood();
+    updateStats();
+    overlay.classList.remove('show');
+    playBtn.textContent = '⏸️';
+    playBtn.setAttribute('aria-label','Pause game');
+    startTimer(); draw();
+  }
+  function restartCurrentLevel() {
+    clearInterval(timer);
+    clearTimeout(restartTimer);
+    snake = [{x:9,y:10},{x:8,y:10},{x:7,y:10},{x:6,y:10}];
+    direction = {x:1,y:0};
+    dead = false; running = true;
+    // Preserve the player's endless-run level, score and unlocked static layout.
+    food = null;
+    rebuildObstacles();
+    food = randomFood();
+    updateStats();
+    overlay.classList.remove('show');
+    playBtn.textContent = '⏸️';
+    playBtn.setAttribute('aria-label','Pause game');
+    startTimer(); draw();
+  }
+  function pause() {
+    if (dead) return;
+    running = false; clearInterval(timer);
+    overlayTitle.textContent = 'Paused';
+    overlayText.textContent = 'Press Play when you’re ready.';
+    overlay.classList.add('show');
+    playBtn.textContent = '▶️';
+    playBtn.setAttribute('aria-label','Play game');
+  }
+  function play() {
+    if (dead) { restartCurrentLevel(); return; }
+    if (running) return;
+    running = true; overlay.classList.remove('show');
+    playBtn.textContent = '⏸️';
+    playBtn.setAttribute('aria-label','Pause game');
+    startTimer();
+  }
+
+  // Breadth-first search on the grid. The tail may be used as a destination.
+  function findPath(start, target, body, allowTail = false) {
+    if (!target) return [];
+    const blocked = new Set(obstacleKeys);
+    body.forEach((p,i) => {
+      if (i === 0) return;
+      if (allowTail && i === body.length-1) return;
+      blocked.add(key(p));
+    });
+    const queue = [{p:start,path:[]}];
+    const seen = new Set([key(start)]);
+    let qi = 0;
+    while (qi < queue.length) {
+      const cur = queue[qi++];
+      if (same(cur.p,target)) return cur.path;
+      for (const d of DIRS) {
+        const p={x:cur.p.x+d.x,y:cur.p.y+d.y}, k=key(p);
+        if (!inside(p) || blocked.has(k) || seen.has(k)) continue;
+        seen.add(k); queue.push({p,path:cur.path.concat([d])});
+      }
+    }
+    return [];
+  }
+  function simulatePath(path) {
+    const body = snake.map(p=>({...p}));
+    for (const d of path) {
+      const next={x:body[0].x+d.x,y:body[0].y+d.y};
+      const eating = same(next,food);
+      const bodyToCheck = eating ? body : body.slice(0,-1);
+      if (!inside(next) || obstacleKeys.has(key(next)) || bodyToCheck.some(p=>same(p,next))) return null;
+      body.unshift(next);
+      if (!eating) body.pop();
+    }
+    return body;
+  }
+  function canReachTail(body) {
+    if (body.length < 2) return true;
+    return findPath(body[0], body[body.length-1], body, true).length > 0;
+  }
+  function reachableSpace(firstMove) {
+    const next={x:snake[0].x+firstMove.x,y:snake[0].y+firstMove.y};
+    const body=snake.slice(0,-1).map(p=>({...p}));
+    body.unshift(next);
+    const blocked=new Set(obstacleKeys);
+    body.slice(1).forEach(p=>blocked.add(key(p)));
+    const queue=[next], seen=new Set([key(next)]); let qi=0;
+    while(qi<queue.length) {
+      const p=queue[qi++];
+      for(const d of DIRS) {
+        const n={x:p.x+d.x,y:p.y+d.y}, k=key(n);
+        if(!inside(n)||blocked.has(k)||seen.has(k)) continue;
+        seen.add(k); queue.push(n);
+      }
+    }
+    return seen.size;
+  }
+  function safeFirstMove(d) {
+    if(!d) return false;
+    const p={x:snake[0].x+d.x,y:snake[0].y+d.y};
+    return inside(p) && !obstacleKeys.has(key(p)) &&
+      !snake.slice(0,-1).some(s=>same(s,p));
+  }
+
+  // Find a route to food through the fixed obstacle layout. The snake body is
+  // deliberately not treated as a permanent wall: its tail moves every tick.
+  // Only the first step is committed, then the route is recalculated.
+  function findFoodRoute() {
+    if(!food) return [];
+    const start=snake[0], queue=[{p:start,path:[]}];
+    const seen=new Set([key(start)]);
+    let qi=0;
+    while(qi<queue.length) {
+      const cur=queue[qi++];
+      if(same(cur.p,food)) return cur.path;
+      for(const d of DIRS) {
+        const p={x:cur.p.x+d.x,y:cur.p.y+d.y}, k=key(p);
+        if(!inside(p) || obstacleKeys.has(k) || seen.has(k)) continue;
+        seen.add(k);
+        queue.push({p,path:cur.path.concat([d])});
+      }
+    }
+    return [];
+  }
+
+  function chooseSafeMove() {
+    const head=snake[0];
+    const options=DIRS.map(d=>({d,p:{x:head.x+d.x,y:head.y+d.y}}))
+      .filter(o=>inside(o.p) && !obstacleKeys.has(key(o.p)) &&
+        !snake.slice(0,-1).some(s=>same(s,o.p)));
+    if(!options.length) return null;
+
+    // Preserve room to manoeuvre, but when two moves are similarly safe,
+    // prefer the one that brings the head closer to the food.
+    options.forEach(o=>{
+      o.area=reachableSpace(o.d);
+      o.distance=food ? Math.abs(o.p.x-food.x)+Math.abs(o.p.y-food.y) : 0;
+      o.score=o.area - o.distance*3.5;
+    });
+    options.sort((a,b)=>b.score-a.score || b.area-a.area || a.distance-b.distance);
+    return options[0].d;
+  }
+
+  function chooseDirection() {
+    // First use a fully simulated safe route whenever one exists.
+    const safeFoodPath=findPath(snake[0],food,snake,false);
+    if(safeFoodPath.length) {
+      const simulated=simulatePath(safeFoodPath);
+      if(simulated && canReachTail(simulated)) return safeFoodPath[0];
+    }
+
+    // If the conservative planner rejects the route, keep pursuing food using
+    // an obstacle-aware route, but commit only a collision-safe first step.
+    const foodRoute=findFoodRoute();
+    if(foodRoute.length && safeFirstMove(foodRoute[0])) {
+      const first=foodRoute[0];
+      const firstArea=reachableSpace(first);
+      if(firstArea >= Math.min(snake.length+2, 18)) return first;
+    }
+
+    // Tail-following is now a last-resort escape, not the default fallback.
+    const tail=snake[snake.length-1];
+    const tailPath=findPath(snake[0],tail,snake,true);
+    const safeMove=chooseSafeMove();
+    if(!safeMove) return tailPath.length ? tailPath[0] : null;
+
+    // Prefer a safe food-directed move over blindly tracing the tail.
+    if(food) {
+      const p={x:snake[0].x+safeMove.x,y:snake[0].y+safeMove.y};
+      const safeDistance=Math.abs(p.x-food.x)+Math.abs(p.y-food.y);
+      if(!tailPath.length) return safeMove;
+      const tailMove=tailPath[0];
+      const tp={x:snake[0].x+tailMove.x,y:snake[0].y+tailMove.y};
+      const tailDistance=Math.abs(tp.x-food.x)+Math.abs(tp.y-food.y);
+      if(safeDistance <= tailDistance) return safeMove;
+      // If tail-following is the only way to preserve room, use it briefly.
+      if(reachableSpace(tailMove) > reachableSpace(safeMove)+4) return tailMove;
+      return safeMove;
+    }
+    return tailPath.length ? tailPath[0] : safeMove;
+  }
+  function levelUp() {
+    level++;
+    rebuildObstacles();
+    levelBannerUntil=Date.now()+1400;
+    levelEl.textContent=level;
+    food=randomFood();
+  }
+  function tick() {
+    if(!running || dead) return;
+    const nextDir=chooseDirection();
+    if(!nextDir) { endGame(); return; }
+    direction=nextDir;
+    const next={x:snake[0].x+direction.x,y:snake[0].y+direction.y};
+    const eating=same(next,food);
+    const bodyToCheck=eating ? snake : snake.slice(0,-1);
+    if(!inside(next) || obstacleKeys.has(key(next)) || bodyToCheck.some(s=>same(s,next))) { endGame(); return; }
+    snake.unshift(next);
+    if(eating) {
+      const values={bitcoin:10,ethereum:15,cash:5,gold:8,stocks:20};
+      const points=values[food.type] || 10;
+      score+=points; foodCount++;
+      if(score>best) {
+        best=score;
+        try { localStorage.setItem('moneySomewhereBitcoinSnakeBest',String(best)); } catch(e) {}
+      }
+      if(foodCount % 5 === 0) levelUp();
+      else food=randomFood();
+      updateStats();
+      if(!food) { endGame(true); return; }
+    } else snake.pop();
+    draw();
+  }
+  function endGame(won=false) {
+    dead=true; running=false; clearInterval(timer);
+    overlayTitle.textContent=won ? 'Board cleared!' : 'Snake crashed!';
+    overlayText.textContent=won ? `Score: ${score} • Restarting your endless run…` : `Score: ${score} • Level ${level} • Getting back in the game…`;
+    overlay.classList.add('show'); playBtn.textContent='▶️';
+    playBtn.setAttribute('aria-label','Play game');
+    // Automatic recovery keeps the current endless level and score.
+    restartTimer=setTimeout(() => { if(dead) restartCurrentLevel(); }, 1300);
+  }
+  function roundedRect(x,y,w,h,r) {
+    ctx.beginPath();
+    if (typeof ctx.roundRect === 'function') ctx.roundRect(x,y,w,h,r);
+    else ctx.rect(x,y,w,h);
+    ctx.fill();
+  }
+  function drawMoneyWallpaper() {
+    ctx.save();
+    ctx.scale(1, BOARD_H / BOARD_W);
+    ctx.globalAlpha=.12; ctx.fillStyle='#7cae85'; ctx.strokeStyle='#8eb89a'; ctx.lineWidth=1.2;
+    for(let i=0;i<9;i++) {
+      const x=(i*71+13)%425, y=(i*47+25)%420;
+      ctx.save(); ctx.translate(x,y); ctx.rotate((i%2?-.16:.16));
+      ctx.fillRect(0,0,48,23); ctx.strokeRect(2,2,44,19);
+      ctx.beginPath(); ctx.arc(24,11.5,7,0,Math.PI*2); ctx.stroke();
+      ctx.fillStyle='#b7d7b9'; ctx.font='bold 9px system-ui'; ctx.fillText('$',21,15);
+      ctx.restore(); ctx.fillStyle='#7cae85';
+    }
+    ctx.globalAlpha=.09; ctx.fillStyle='#f4c44e'; ctx.font='bold 118px system-ui'; ctx.fillText('₿',164,285);
+    ctx.globalAlpha=.19; ctx.strokeStyle='#38b96c';
+    for(let i=0;i<9;i++) {
+      const x=18+i*52, h=15+(i%4)*9;
+      ctx.beginPath(); ctx.moveTo(x,440-h); ctx.lineTo(x,440); ctx.stroke();
+      ctx.fillRect(x-3,440-h+5,6,h-5);
+    }
+    ctx.restore();
+  }
+  function drawFood(now) {
+    if(!food) return;
+    const x=food.x*CELL+12, y=food.y*CELL+12;
+    const pulse=1+Math.sin(now/170)*.08;
+    ctx.save(); ctx.translate(x,y); ctx.scale(pulse,pulse); ctx.textAlign='center'; ctx.textBaseline='middle';
+    if(food.type==='bitcoin') {
+      ctx.shadowColor='#ffb52e'; ctx.shadowBlur=13; ctx.fillStyle='#f5a623';
+      ctx.beginPath(); ctx.arc(0,0,10,0,Math.PI*2); ctx.fill(); ctx.shadowBlur=0;
+      ctx.fillStyle='#fff4d1'; ctx.font='bold 15px system-ui'; ctx.fillText('₿',0,1);
+    } else if(food.type==='ethereum') {
+      ctx.shadowColor='#9cb5ff'; ctx.shadowBlur=10; ctx.fillStyle='#aab9d8';
+      ctx.beginPath(); ctx.moveTo(0,-11); ctx.lineTo(7,0); ctx.lineTo(0,11); ctx.lineTo(-7,0); ctx.closePath(); ctx.fill();
+      ctx.shadowBlur=0; ctx.fillStyle='#283650'; ctx.font='bold 8px system-ui'; ctx.fillText('Ξ',0,1);
+    } else if(food.type==='cash') {
+      ctx.shadowColor='#70d995'; ctx.shadowBlur=8; ctx.fillStyle='#70c987'; ctx.fillRect(-10,-6,20,12);
+      ctx.shadowBlur=0; ctx.strokeStyle='#d4f3d7'; ctx.strokeRect(-8,-4,16,8);
+      ctx.fillStyle='#173d2b'; ctx.font='bold 12px system-ui'; ctx.fillText('$',0,1);
+    } else if(food.type==='gold') {
+      ctx.shadowColor='#ffd34e'; ctx.shadowBlur=10; ctx.fillStyle='#ffd34e';
+      ctx.beginPath(); ctx.arc(0,0,9,0,Math.PI*2); ctx.fill(); ctx.shadowBlur=0;
+      ctx.fillStyle='#67450a'; ctx.font='bold 12px system-ui'; ctx.fillText('$',0,1);
+    } else {
+      ctx.shadowColor='#7ee8a1'; ctx.shadowBlur=10; ctx.fillStyle='#52c982';
+      ctx.fillRect(-9,-8,18,16); ctx.shadowBlur=0;
+      ctx.strokeStyle='#d7ffe5'; ctx.strokeRect(-6,-5,12,10);
+      ctx.fillStyle='#153d2a'; ctx.font='bold 10px system-ui'; ctx.fillText('↗',0,1);
+    }
+    ctx.restore();
+  }
+  function draw() {
+    const now=Date.now();
+    ctx.clearRect(0,0,BOARD_W,BOARD_H);
+    ctx.fillStyle='#14232b'; ctx.fillRect(0,0,BOARD_W,BOARD_H);
+    ctx.strokeStyle='rgba(164,198,207,.055)'; ctx.lineWidth=1;
+    for(let i=0;i<=COLS;i++) {
+      ctx.beginPath(); ctx.moveTo(i*CELL,0); ctx.lineTo(i*CELL,BOARD_H); ctx.stroke();
+    }
+    for(let i=0;i<=ROWS;i++) {
+      ctx.beginPath(); ctx.moveTo(0,i*CELL); ctx.lineTo(BOARD_W,i*CELL); ctx.stroke();
+    }
+    drawMoneyWallpaper();
+    // Static rock blocks retain the original beveled appearance.
+    obstacles.forEach(o => {
+      const x=o.x*CELL+2, y=o.y*CELL+2;
+      ctx.fillStyle='#40515b'; roundedRect(x,y,20,20,5);
+      ctx.fillStyle='#536873'; roundedRect(x+2,y+2,16,5,3);
+      ctx.fillStyle='#263640'; roundedRect(x+2,y+9,16,9,3);
+      ctx.strokeStyle='rgba(220,239,245,.13)'; ctx.lineWidth=1;
+      ctx.strokeRect(x+2.5,y+2.5,15,15);
+    });
+    drawFood(now);
+    snake.forEach((p,i)=>{
+      const pad=i===0?0:1, x=p.x*CELL+pad, y=p.y*CELL+pad;
+      ctx.shadowColor=i===0?'#8cff75':'transparent'; ctx.shadowBlur=i===0?13:2;
+      ctx.fillStyle=i===0?'#b4ff91':`hsl(${111-i*1.1}, 66%, ${60-Math.min(i,20)*.35}%)`;
+      roundedRect(x,y,CELL-pad*2,CELL-pad*2,i===0?9:6); ctx.shadowBlur=0;
+      if(i===0) {
+        ctx.fillStyle='#17351d';
+        let e1={x:7,y:7}, e2={x:16,y:7};
+        if(direction.x===1) { e1={x:17,y:7}; e2={x:17,y:16}; }
+        else if(direction.x===-1) { e1={x:7,y:7}; e2={x:7,y:16}; }
+        else if(direction.y===1) { e1={x:7,y:17}; e2={x:16,y:17}; }
+        else if(direction.y===-1) { e1={x:7,y:7}; e2={x:16,y:7}; }
+        ctx.beginPath(); ctx.arc(p.x*CELL+e1.x,p.y*CELL+e1.y,2.1,0,Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.arc(p.x*CELL+e2.x,p.y*CELL+e2.y,2.1,0,Math.PI*2); ctx.fill();
+      }
+    });
+    if(now<levelBannerUntil) {
+      ctx.save(); ctx.fillStyle='rgba(5,17,23,.82)'; roundedRect(105,194,270,82,14);
+      ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillStyle='#9cf27c'; ctx.font='900 17px system-ui'; ctx.fillText('LEVEL UP!',240,220);
+      ctx.fillStyle='#ffffff'; ctx.font='800 27px system-ui'; ctx.fillText(String(level),240,250);
+      ctx.restore();
+    }
+  }
+
+  document.getElementById('subscribeBtn').addEventListener('click', () => {
+    if (running) pause();
+    overlayTitle.textContent='Thanks for supporting!';
+    overlayText.textContent='Please subscribe to Money Somewhere on YouTube.';
+    overlay.classList.add('show');
+  });
+  speedControl.addEventListener('input', () => {
+    speedSetting=Number(speedControl.value);
+    speedValue.textContent=`${speedSetting} / 10`;
+    try { localStorage.setItem('moneySomewhereBitcoinSnakeSpeed',String(speedSetting)); } catch(e) {}
+    if(running) startTimer();
+  });
+  playBtn.addEventListener('click',()=>running?pause():play());
+  speedValue.textContent=`${speedSetting} / 10`;
+  resetRun();
+})();
+
+</script>
+
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./service-worker.js").catch(() => {});
+  });
+}
+</script>
+
+</body>
+</html>
